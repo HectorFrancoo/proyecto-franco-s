@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Franco's - Aceites y más</title>
+    <!-- Estilos y Fuentes -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { background-color: #121212; color: #fff; font-family: sans-serif; }
+        
+        /* Navbar */
+        .navbar { background-color: #1f1f1f; border-bottom: 3px solid #ff4444; }
+        .titulo-franco { font-weight: 800; font-size: 1.5rem; color: #fff; text-transform: uppercase; letter-spacing: 1px; }
+        .titulo-franco span { color: #ff4444; }
+
+        /* Tarjetas */
+        .card-producto { background-color: #1e1e1e; border: 1px solid #333; border-radius: 10px; transition: 0.3s; }
+        .card-producto:hover { transform: translateY(-3px); border-color: #ff4444; }
+        
+        /* Estados visuales */
+        .agotado { opacity: 0.5; pointer-events: none; border-color: #555; }
+        .texto-agotado { color: #ff4444; font-weight: bold; }
+        
+        /* Botones */
+        .btn-vender { background-color: #ff4444; color: white; border: none; width: 100%; font-weight: bold; }
+        .btn-vender:hover { background-color: #cc0000; color: white; }
+        
+        /* Panel Deudas */
+        .panel-deudas { background-color: #1e1e1e; border-radius: 10px; padding: 15px; border: 1px solid #333; }
+        .item-deuda { border-bottom: 1px solid #333; padding: 10px 0; }
+        .btn-cobrar { background-color: #00c851; color: white; border: none; border-radius: 50%; width: 35px; height: 35px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark mb-4 p-3">
+    <div class="container d-flex justify-content-between">
+        <div class="titulo-franco"><i class="fa-solid fa-oil-can"></i> Franco's <span>Aceites y más</span></div>
+        <button onclick="cargarTodo()" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-sync"></i> Actualizar</button>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row">
+        <!-- COLUMNA IZQUIERDA: PRODUCTOS -->
+        <div class="col-md-8">
+            <h4 class="mb-3 text-white"><i class="fa-solid fa-box-open text-danger"></i> Catálogo y Ventas</h4>
+            <div id="grid-productos" class="row g-3">
+                <!-- Se llena con JS -->
+                <div class="text-center mt-5">Cargando sistema...</div>
+            </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: DEUDAS -->
+        <div class="col-md-4">
+            <div class="panel-deudas">
+                <h4 class="mb-3 text-white"><i class="fa-solid fa-file-invoice-dollar text-success"></i> Deudas Activas</h4>
+                <div id="lista-deudas">
+                    <!-- Se llena con JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- LÓGICA JAVASCRIPT -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    const API = '/api';
+
+    function cargarTodo() {
+        // 1. Traer Productos
+        fetch(API + '/inventario/')
+            .then(r => r.json())
+            .then(data => {
+                const grid = document.getElementById('grid-productos');
+                grid.innerHTML = '';
+                
+                data.forEach(p => {
+                    // Lógica: Si stock es 0, se ve apagado
+                    let estadoClase = p.stock === 0 ? 'agotado' : '';
+                    let botonTexto = p.stock === 0 ? 'AGOTADO' : 'VENDER 1 UNIDAD';
+                    let alerta = p.alerta_stock && p.stock > 0 ? '<span class="badge bg-warning text-dark">Poco Stock</span>' : '';
+
+                    grid.innerHTML += `
+                        <div class="col-md-6">
+                            <div class="card card-producto p-3 ${estadoClase}">
+                                <div class="d-flex justify-content-between">
+                                    <h5 class="text-white">${p.nombre}</h5>
+                                    ${alerta}
+                                </div>
+                                <p class="text-secondary mb-1">${p.categoria_nombre}</p>
+                                <h3 class="text-white">$${p.precio}</h3>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <small class="text-light">Stock actual:</small>
+                                    <strong class="text-white">${p.stock}</strong>
+                                </div>
+                                <button onclick="vender(${p.id})" class="btn btn-vender">${botonTexto}</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+
+        // 2. Traer Deudas
+        fetch(API + '/deudas/')
+            .then(r => r.json())
+            .then(data => {
+                const lista = document.getElementById('lista-deudas');
+                lista.innerHTML = '';
+                
+                if(data.length === 0) lista.innerHTML = '<p class="text-success text-center">¡Nadie debe nada!</p>';
+
+                data.forEach(d => {
+                    lista.innerHTML += `
+                        <div class="item-deuda d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold text-white">${d.cliente}</div>
+                                <small class="text-secondary">${d.concepto}</small>
+                                <div class="text-danger fw-bold">$${d.monto}</div>
+                            </div>
+                            <button onclick="cobrar(${d.id})" class="btn btn-cobrar" title="Marcar Pagado">
+                                <i class="fa-solid fa-check"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+            });
+    }
+
+    // ACCIONES
+    function vender(id) {
+        fetch(`${API}/vender/${id}/`, { method: 'POST' }).then(() => {
+            const Toast = Swal.mixin({toast: true, position: 'top-end', showConfirmButton: false, timer: 1000, background: '#333', color:'#fff'});
+            Toast.fire({icon: 'success', title: 'Venta registrada'});
+            cargarTodo();
+        });
+    }
+
+    function cobrar(id) {
+        Swal.fire({
+            title: '¿Saldar deuda?', icon: 'question', showCancelButton: true, confirmButtonColor: '#00c851', cancelButtonColor: '#d33', confirmButtonText: 'Sí, cobrar', background: '#333', color:'#fff'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                fetch(`${API}/cobrar/${id}/`, { method: 'POST' }).then(() => {
+                    Swal.fire({title:'Cobrado', icon:'success', timer:1000, showConfirmButton:false, background:'#333', color:'#fff'});
+                    cargarTodo();
+                });
+            }
+        });
+    }
+
+    // Iniciar al abrir
+    cargarTodo();
+</script>
+
+</body>
+</html>
